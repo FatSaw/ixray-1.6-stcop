@@ -173,6 +173,10 @@ void	CBlender_Tree::Compile	(CBlender_Compile& C)
 void	CBlender_Tree::Compile	(CBlender_Compile& C)
 {
 	IBlender::Compile(C);
+	if (C.iElement == SE_R2_SHADOW)
+	{
+		EnableMuInstancing();
+	}
 
 	if(!oNotAnTree.value) {
 		RImplementation.addShaderOption("USE_TREEWAVE", "1");
