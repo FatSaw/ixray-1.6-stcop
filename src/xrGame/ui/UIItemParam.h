@@ -39,7 +39,9 @@ private:
 	CUIStatic* LegacyTextWidget;
 	bool IsSignInverse;
 	bool ShowSign = true;
+	bool ColorizeIcon = true;
 	bool ColorizeValue = false;
+	u32 PositiveColor = color_argb(255, 44, 172, 246);
 	bool ColorizeText = false;
 	shared_str Unit;
 	shared_str NegativeTexture;
