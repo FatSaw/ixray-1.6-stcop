@@ -155,11 +155,11 @@ static void multiply_J (int m, dRealMutablePtr J, int *jb,
 		if (b1 >= 0) {
 			dRealMutablePtr in_ptr = in + b1*6;
 			for (j=0; j<6; j++) sum += J_ptr[j] * in_ptr[j];
-		}				
+		}
 		J_ptr += 6;
 		if (b2 >= 0) {
-			in_ptr = in + b2*6;
-			for (j=0; j<6; j++) sum += J_ptr[j] * in_ptr[j];				
+			dRealMutablePtr in_ptr = in + b2*6;
+			for (j=0; j<6; j++) sum += J_ptr[j] * in_ptr[j];
 		}
 		J_ptr += 6;
 		out[i] = sum;
@@ -1018,9 +1018,11 @@ void dxQuickStepper (dxWorld *world, dxBody * const *body, int nb,
 				for (; j<nj; j++) {
 					dJointFeedback *fb = joint[j]->feedback;
 					if (fb) {
-						int b1 = joint[j]->node[0].body->tag;
-						memcpy (fb->f1,cforce+b1*6,3*sizeof(dReal));
-						memcpy (fb->t1,cforce+b1*6+3,3*sizeof(dReal));
+						if (joint[j]->node[0].body) {
+							int b1 = joint[j]->node[0].body->tag;
+							memcpy (fb->f1,cforce+b1*6,3*sizeof(dReal));
+							memcpy (fb->t1,cforce+b1*6+3,3*sizeof(dReal));
+						}
 						if (joint[j]->node[1].body) {
 							int b2 = joint[j]->node[1].body->tag;
 							memcpy (fb->f2,cforce+b2*6,3*sizeof(dReal));
