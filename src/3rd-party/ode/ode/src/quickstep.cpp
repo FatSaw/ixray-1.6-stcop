@@ -152,8 +152,10 @@ static void multiply_J (int m, dRealMutablePtr J, int *jb,
 		int b1 = jb[i*2];	
 		int b2 = jb[i*2+1];
 		dReal sum = 0;
-		dRealMutablePtr in_ptr = in + b1*6;
-		for (j=0; j<6; j++) sum += J_ptr[j] * in_ptr[j];				
+		if (b1 >= 0) {
+			dRealMutablePtr in_ptr = in + b1*6;
+			for (j=0; j<6; j++) sum += J_ptr[j] * in_ptr[j];
+		}				
 		J_ptr += 6;
 		if (b2 >= 0) {
 			in_ptr = in + b2*6;
