@@ -94,15 +94,21 @@ static void compute_invM_JT (int m, dRealMutablePtr J, dRealMutablePtr iMJ, int 
 	dRealMutablePtr iMJ_ptr = iMJ;
 	dRealMutablePtr J_ptr = J;
 	for (i=0; i<m; i++) {
-		int b1 = jb[i*2];	
+		int b1 = jb[i*2];
 		int b2 = jb[i*2+1];
-		dReal k = body[b1]->invMass;
-		for (j=0; j<3; j++) iMJ_ptr[j] = k*J_ptr[j];
-		dMULTIPLY0_331 (iMJ_ptr + 3, invI + 12*b1, J_ptr + 3);
-		if (b2 >= 0) {
-			k = body[b2]->invMass;
+		if (b1 >= 0 && body[b1]) {
+			dReal k = body[b1]->invMass;
+			for (j=0; j<3; j++) iMJ_ptr[j] = k*J_ptr[j];
+			dMULTIPLY0_331 (iMJ_ptr + 3, invI + 12*b1, J_ptr + 3);
+		} else {
+			for (j=0; j<6; j++) iMJ_ptr[j] = 0;
+		}
+		if (b2 >= 0 && body[b2]) {
+			dReal k = body[b2]->invMass;
 			for (j=0; j<3; j++) iMJ_ptr[j+6] = k*J_ptr[j+6];
 			dMULTIPLY0_331 (iMJ_ptr + 9, invI + 12*b2, J_ptr + 9);
+		} else {
+			for (j=6; j<12; j++) iMJ_ptr[j] = 0;
 		}
 		J_ptr += 12;
 		iMJ_ptr += 12;
@@ -119,13 +125,15 @@ static void multiply_invM_JT (int m, int nb, dRealMutablePtr iMJ, int *jb,
 	dSetZero (out,6*nb);
 	dRealPtr iMJ_ptr = iMJ;
 	for (i=0; i<m; i++) {
-		int b1 = jb[i*2];	
+		int b1 = jb[i*2];
 		int b2 = jb[i*2+1];
-		dRealMutablePtr out_ptr = out + b1*6;
-		for (j=0; j<6; j++) out_ptr[j] += iMJ_ptr[j] * in[i];
+		if (b1 >= 0 && b1 < nb) {
+			dRealMutablePtr out_ptr = out + b1*6;
+			for (j=0; j<6; j++) out_ptr[j] += iMJ_ptr[j] * in[i];
+		}
 		iMJ_ptr += 6;
-		if (b2 >= 0) {
-			out_ptr = out + b2*6;
+		if (b2 >= 0 && b2 < nb) {
+			dRealMutablePtr out_ptr = out + b2*6;
 			for (j=0; j<6; j++) out_ptr[j] += iMJ_ptr[j] * in[i];
 		}
 		iMJ_ptr += 6;
@@ -468,16 +476,20 @@ static void SOR_LCP (int m, int nb, dRealMutablePtr J, int *jb, dxBody * const *
 
 			int b1 = jb[index*2];
 			int b2 = jb[index*2+1];
+			if ((b1 < 0 || b1 >= nb || !body[b1]) && (b2 < 0 || b2 >= nb || !body[b2])) {
+				lambda[index] = 0;
+				continue;
+			}
 			dReal delta = b[index] - lambda[index]*Ad[index];
-			dRealMutablePtr fc_ptr = fc + 6*b1;
+			dRealMutablePtr fc_ptr = nullptr;
 
-			// @@@ potential optimization: SIMD-ize this and the b2 >= 0 case
-			delta -=fc_ptr[0] * J_ptr[0] + fc_ptr[1] * J_ptr[1] +
+			if (b1 >= 0 && b1 < nb && body[b1]) {
+				fc_ptr = fc + 6*b1;
+				delta -=fc_ptr[0] * J_ptr[0] + fc_ptr[1] * J_ptr[1] +
 				fc_ptr[2] * J_ptr[2] + fc_ptr[3] * J_ptr[3] +
 				fc_ptr[4] * J_ptr[4] + fc_ptr[5] * J_ptr[5];
-			// @@@ potential optimization: handle 1-body constraints in a separate
-			//     loop to avoid the cost of test & jump?
-			if (b2 >= 0) {
+			}
+			if (b2 >= 0 && b2 < nb && body[b2]) {
 				fc_ptr = fc + 6*b2;
 				delta -=fc_ptr[0] * J_ptr[6] + fc_ptr[1] * J_ptr[7] +
 					fc_ptr[2] * J_ptr[8] + fc_ptr[3] * J_ptr[9] +
@@ -504,18 +516,16 @@ static void SOR_LCP (int m, int nb, dRealMutablePtr J, int *jb, dxBody * const *
 			//dReal ramp = (1-((dReal)(iteration+1)/(dReal)num_iterations));
 			//delta *= ramp;
 
-			// update fc.
-			// @@@ potential optimization: SIMD for this and the b2 >= 0 case
-			fc_ptr = fc + 6*b1;
-			fc_ptr[0] += delta * iMJ_ptr[0];
-			fc_ptr[1] += delta * iMJ_ptr[1];
-			fc_ptr[2] += delta * iMJ_ptr[2];
-			fc_ptr[3] += delta * iMJ_ptr[3];
-			fc_ptr[4] += delta * iMJ_ptr[4];
-			fc_ptr[5] += delta * iMJ_ptr[5];
-			// @@@ potential optimization: handle 1-body constraints in a separate
-			//     loop to avoid the cost of test & jump?
-			if (b2 >= 0) {
+			if (b1 >= 0 && b1 < nb && body[b1]) {
+				fc_ptr = fc + 6*b1;
+				fc_ptr[0] += delta * iMJ_ptr[0];
+				fc_ptr[1] += delta * iMJ_ptr[1];
+				fc_ptr[2] += delta * iMJ_ptr[2];
+				fc_ptr[3] += delta * iMJ_ptr[3];
+				fc_ptr[4] += delta * iMJ_ptr[4];
+				fc_ptr[5] += delta * iMJ_ptr[5];
+			}
+			if (b2 >= 0 && b2 < nb && body[b2]) {
 				fc_ptr = fc + 6*b2;
 				fc_ptr[0] += delta * iMJ_ptr[6];
 				fc_ptr[1] += delta * iMJ_ptr[7];
